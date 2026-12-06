@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: cop-radio
+    runtime: node
+    plan: starter
+    region: virginia
+    buildCommand: "echo no build"
+    startCommand: node server.js
+    healthCheckPath: /healthz
+    disk:
+      name: cop-radio-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: DATA_DIR
+        value: /var/data
+      - key: NODE_VERSION
+        value: "22"
+      - key: RADIO_PASSWORD
+        sync: false

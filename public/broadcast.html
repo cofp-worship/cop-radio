@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Radio booth · church of philippi</title>
+<link rel="icon" href="/favicon.png">
+<style>
+  @font-face { font-family:'Godo Rounded'; src:url('/fonts/godo-rounded-l.woff') format('woff'); font-display:swap; }
+  :root { --bg:#F4F2F6; --card:#fff; --ink:#22192B; --muted:#6D6378; --line:#E3DDE9; --brand:#5A2D72; --soft:#EEE6F3; --live:#B3123A; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans KR",sans-serif; background:var(--bg); color:var(--ink); -webkit-font-smoothing:antialiased; }
+  :focus-visible { outline:3px solid var(--brand); outline-offset:2px; }
+  header { padding:14px 24px; display:flex; align-items:center; gap:16px; border-bottom:1px solid var(--line); }
+  .wm { display:inline-block; font-family:'Godo Rounded', sans-serif; line-height:.82; font-size:24px; color:var(--brand); -webkit-text-stroke:1.2px var(--brand); }
+  .wm span { display:block; width:max-content; white-space:nowrap; }
+  .wm span:last-child { font-size:1.3em; line-height:.86; margin-top:-.02em; }
+  header small { align-self:flex-end; margin-bottom:4px; font-size:14px; color:var(--muted); flex:1; }
+  .pill { background:var(--soft); border-radius:999px; padding:6px 14px; font-size:14px; font-weight:600; }
+  .pill.live { background:var(--live); color:#fff; }
+  main { max-width:760px; margin:24px auto; padding:0 20px 60px; display:grid; gap:18px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px; }
+  h2 { font-size:16px; margin:0 0 12px; }
+  label { display:block; font-size:14px; font-weight:600; margin:12px 0 6px; }
+  input, select { width:100%; font:inherit; color:inherit; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  button { font:inherit; color:inherit; cursor:pointer; border-radius:999px; border:0; background:var(--soft); padding:10px 16px; font-weight:600;
+           -webkit-tap-highlight-color:transparent; transition:transform .08s ease, filter .08s ease; }
+  button:active:not(:disabled) { transform:scale(.96); filter:brightness(.92); }
+  button:disabled { opacity:.45; cursor:default; }
+  .row { display:flex; gap:10px; align-items:center; }
+  .muted { color:var(--muted); font-size:14px; line-height:1.55; }
+  #go { width:100%; font-size:22px; font-weight:700; padding:20px; border-radius:12px; background:var(--brand); color:#fff; margin-top:16px; }
+  #go.on { background:var(--live); }
+  .big { font-size:56px; font-weight:700; color:var(--brand); line-height:1; }
+  .big small { font-size:18px; color:var(--muted); font-weight:600; margin-left:8px; }
+  /* 레벨 미터 (통역 방송실과 같은 방식) */
+  .meter { position:relative; height:18px; background:#e5e7eb; border-radius:6px; overflow:hidden; margin-top:12px; cursor:pointer; }
+  .meter #lvl { position:absolute; left:0; top:0; bottom:0; width:0; background:linear-gradient(90deg,#10b981 0 70%,#f59e0b 70% 88%,#ef4444 88% 100%) left/var(--mw,600px) 100% no-repeat; }
+  .meter::after { content:''; position:absolute; inset:0; background:repeating-linear-gradient(90deg,transparent 0 9px,rgba(255,255,255,.55) 9px 11px); pointer-events:none; }
+  .meter #peak { position:absolute; top:0; bottom:0; width:3px; left:0; background:#111827; opacity:0; }
+  .meter #meterOff { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:600; color:#374151; background:#e5e7eb; z-index:2; }
+  .meterScale { display:flex; font-size:11px; color:var(--muted); margin-top:2px; }
+  .meterScale span:nth-child(1) { flex:0 0 70%; } .meterScale span:nth-child(2) { flex:0 0 18%; } .meterScale span:nth-child(3) { flex:1; text-align:right; }
+  #err { color:var(--live); font-size:14px; margin-top:10px; min-height:1em; }
+  code { background:var(--soft); padding:2px 6px; border-radius:6px; }
+</style>
+</head>
+<body>
+<header>
+  <span class="wm" aria-label="church of philippi"><span>church of</span><span>philippi</span></span>
+  <small>Radio booth</small>
+  <span class="pill" id="state">Off air</span>
+</header>
+
+<main>
+  <section class="card" id="loginCard">
+    <h2>Booth password</h2>
+    <form id="login" class="row"><input type="password" id="pw" placeholder="Password" autocomplete="current-password" autofocus><button>Sign in</button></form>
+    <p id="loginMsg" class="muted"></p>
+  </section>
+
+  <div id="app" style="display:none; display:none" class="grid">
+    <section class="card">
+      <h2>Broadcast</h2>
+      <label for="dev">Audio input (the USB device connected to the mixing console)</label>
+      <select id="dev"></select>
+      <div class="meter" id="meterBox"><div id="lvl"></div><div id="peak"></div><div id="meterOff">Opening audio device…</div></div>
+      <div class="meterScale"><span>Low (green)</span><span>Good (yellow)</span><span>Too loud</span></div>
+      <button id="go">● Go on air</button>
+      <div id="err"></div>
+      <p class="muted">Listeners hear the console a few seconds late. Keep this page open and the laptop awake while on air. To send only the sermon, stop before the music and go on air again after.</p>
+    </section>
+
+    <section class="card">
+      <h2>Listening now</h2>
+      <div class="big" id="count">0<small>listeners</small></div>
+      <p class="muted" id="since"></p>
+      <label>Listener address (put it in a QR code)</label>
+      <input id="link" readonly>
+    </section>
+
+    <section class="card">
+      <h2>Message when off air</h2>
+      <label for="offKo">Korean</label><input id="offKo">
+      <label for="offEn">English</label><input id="offEn">
+      <div class="row" style="margin-top:12px"><button id="saveMsg">Save message</button><span class="muted" id="saved"></span></div>
+    </section>
+  </div>
+</main>
+
+<script src="/lame.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let KEY = sessionStorage.getItem('radioKey') || '';
+const CLIENT_ID = sessionStorage.getItem('radioClient') || (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2));
+sessionStorage.setItem('radioClient', CLIENT_ID);
+const H = extra => Object.assign({ 'x-radio-key': KEY, 'x-client-id': CLIENT_ID }, extra || {});
+
+// 로고 두 줄 끝 맞추기
+function fitWordmark() {
+  document.querySelectorAll('.wm').forEach(wm => {
+    const [top, bot] = wm.querySelectorAll('span');
+    const em = parseFloat(getComputedStyle(wm).fontSize);
+    const natural = el => { el.style.letterSpacing = '0px'; el.style.marginRight = '0px'; return el.getBoundingClientRect().width; };
+    const wTop = natural(top), wBot = natural(bot), lsTop = em * 0.06;
+    const lsBot = (wTop + lsTop * (top.textContent.length - 1) - wBot) / (bot.textContent.length - 1);
+    top.style.letterSpacing = lsTop + 'px'; top.style.marginRight = -lsTop + 'px';
+    bot.style.letterSpacing = lsBot + 'px'; bot.style.marginRight = -lsBot + 'px';
+  });
+}
+document.fonts.load("24px 'Godo Rounded'").then(fitWordmark); document.fonts.ready.then(fitWordmark);
+
+// ---------------------------------------------------------------- 로그인
+async function check() {
+  const r = await fetch('/api/b/check', { headers: H() });
+  if (!r.ok) return false;
+  const d = await r.json();
+  $('loginCard').style.display = 'none'; $('app').style.display = 'grid'; $('app').style.gap = '18px';
+  $('offKo').value = d.offAirKo || ''; $('offEn').value = d.offAirEn || '';
+  $('link').value = location.origin + '/';
+  openStatus(); listDevices();
+  return true;
+}
+$('login').onsubmit = async e => {
+  e.preventDefault(); KEY = $('pw').value; sessionStorage.setItem('radioKey', KEY);
+  if (!(await check())) $('loginMsg').textContent = 'Wrong password.';
+};
+if (KEY) check();
+
+// ---------------------------------------------------------------- 상태
+function openStatus() {
+  const es = new EventSource('/api/status');
+  es.addEventListener('status', e => {
+    const s = JSON.parse(e.data);
+    $('count').innerHTML = `${s.listeners}<small>listeners</small>`;
+    $('state').textContent = s.onAir ? '● On air' : 'Off air';
+    $('state').classList.toggle('live', s.onAir);
+    $('since').textContent = s.onAir && s.since ? 'On air since ' + new Date(s.since).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+    if (!s.onAir && live) stopLocal('The broadcast ended on the server.');
+  });
+}
+
+// ---------------------------------------------------------------- 오디오 입력과 레벨 미터
+let audioCtx, stream, source, analyser, proc, live = false;
+async function listDevices() {
+  try {
+    const first = await navigator.mediaDevices.getUserMedia({ audio: true }); first.getTracks().forEach(t => t.stop());
+  } catch { $('err').textContent = 'Microphone permission is needed. Allow it from the lock icon in the address bar.'; return; }
+  const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+  const saved = localStorage.getItem('radioDev');
+  $('dev').innerHTML = '';
+  devs.forEach(d => { const o = document.createElement('option'); o.value = d.deviceId; o.textContent = d.label || 'Audio input'; $('dev').append(o); });
+  if (saved && devs.some(d => d.deviceId === saved)) $('dev').value = saved;
+  openStream();
+}
+$('dev').onchange = () => { localStorage.setItem('radioDev', $('dev').value); openStream(); };
+async function openStream() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = await navigator.mediaDevices.getUserMedia({ audio: {
+    deviceId: $('dev').value ? { exact: $('dev').value } : undefined,
+    echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 2 } });
+  if (!audioCtx) audioCtx = new AudioContext({ sampleRate: 48000 });
+  try { await audioCtx.resume(); } catch {}
+  if (source) source.disconnect();
+  source = audioCtx.createMediaStreamSource(stream);
+  analyser = audioCtx.createAnalyser(); analyser.fftSize = 1024;
+  source.connect(analyser);
+  if (live) connectEncoder();
+}
+function readPeak() {
+  if (!analyser) return 0;
+  const a = new Float32Array(analyser.fftSize); analyser.getFloatTimeDomainData(a);
+  let p = 0; for (const v of a) { const x = Math.abs(v); if (x > p) p = x; } return p;
+}
+const levelPct = p => p <= 0 ? 0 : Math.max(0, Math.min(100, (20 * Math.log10(p) + 60) / 60 * 100));
+let shown = 0, lastT = 0, peakHold = 0, peakAt = 0;
+(function meter() {
+  const box = $('meterBox'); box.style.setProperty('--mw', box.clientWidth + 'px');
+  const off = $('meterOff');
+  if (!analyser) { off.style.display = 'flex'; off.textContent = 'Opening audio device…'; }
+  else if (audioCtx.state !== 'running') { off.style.display = 'flex'; off.textContent = '▶ Click here to turn on the level meter'; }
+  else off.style.display = 'none';
+  const now = performance.now(), dt = Math.min(.1, (now - (lastT || now)) / 1000); lastT = now;
+  const target = levelPct(readPeak());
+  shown = target >= shown ? target : Math.max(target, shown - 33 * dt);
+  $('lvl').style.width = shown + '%';
+  if (shown >= peakHold || now - peakAt > 1500) { peakHold = shown; peakAt = now; }
+  $('peak').style.left = `calc(${peakHold}% - 3px)`; $('peak').style.opacity = peakHold > 2 ? .7 : 0;
+  requestAnimationFrame(meter);
+})();
+$('meterBox').onclick = () => audioCtx?.resume();
+
+// ---------------------------------------------------------------- MP3로 바꿔서 0.5초마다 서버로 보내기
+const KBPS = 96;
+let enc = null, pending = [], pendingBytes = 0, seq = 0, sendTimer = null, sending = false, wakeLock = null;
+function connectEncoder() {
+  if (proc) { try { proc.disconnect(); } catch {} }
+  enc = new lamejs.Mp3Encoder(1, audioCtx.sampleRate, KBPS);
+  proc = audioCtx.createScriptProcessor(4096, 2, 1);
+  proc.onaudioprocess = e => {
+    if (!live) return;
+    const ib = e.inputBuffer, n = ib.length, chs = ib.numberOfChannels;
+    const pcm = new Int16Array(n);
+    const L = ib.getChannelData(0), R = chs > 1 ? ib.getChannelData(1) : L;
+    for (let i = 0; i < n; i++) { const v = Math.max(-1, Math.min(1, (L[i] + R[i]) / 2)); pcm[i] = v < 0 ? v * 0x8000 : v * 0x7fff; }
+    const mp3 = enc.encodeBuffer(pcm);
+    if (mp3.length) { pending.push(new Uint8Array(mp3)); pendingBytes += mp3.length; }
+  };
+  source.connect(proc);
+  // ScriptProcessor는 출력에 연결해야 동작합니다 (소리는 0으로 꺼 둠)
+  const mute = audioCtx.createGain(); mute.gain.value = 0; proc.connect(mute); mute.connect(audioCtx.destination);
+}
+async function sendPending() {
+  if (sending || !pendingBytes) return;
+  sending = true;
+  const body = new Uint8Array(pendingBytes); let o = 0;
+  for (const c of pending) { body.set(c, o); o += c.length; }
+  pending = []; pendingBytes = 0;
+  try {
+    const r = await fetch('/api/b/chunk', { method: 'POST', headers: H({ 'Content-Type': 'audio/mpeg', 'x-seq': String(seq++) }), body });
+    if (r.status === 409) { stopLocal('Another computer took over, or the broadcast was stopped.'); }
+    else if (r.ok) $('err').textContent = '';
+  } catch { $('err').textContent = 'Connection problem. Retrying…'; }
+  sending = false;
+}
+async function goLive() {
+  if (!analyser) return;
+  try { await audioCtx.resume(); } catch {}
+  const r = await fetch('/api/b/start', { method: 'POST', headers: H() });
+  if (!r.ok) { const d = await r.json().catch(() => ({})); $('err').textContent = d.error || 'Could not go on air.'; return; }
+  live = true; seq = 0; pending = []; pendingBytes = 0;
+  connectEncoder();
+  sendTimer = setInterval(sendPending, 500);
+  try { wakeLock = await navigator.wakeLock?.request('screen'); } catch {}
+  renderGo();
+}
+function stopLocal(msg) {
+  live = false; clearInterval(sendTimer);
+  if (proc) { try { proc.disconnect(); } catch {} proc = null; }
+  try { wakeLock?.release(); } catch {} wakeLock = null;
+  if (msg) $('err').textContent = msg;
+  renderGo();
+}
+async function stopAir() {
+  stopLocal('');
+  await fetch('/api/b/stop', { method: 'POST', headers: H() }).catch(() => {});
+}
+function renderGo() { $('go').textContent = live ? '■ Stop broadcast' : '● Go on air'; $('go').classList.toggle('on', live); }
+$('go').onclick = () => live ? stopAir() : goLive();
+window.addEventListener('beforeunload', e => { if (live) { e.preventDefault(); e.returnValue = ''; } });
+
+// ---------------------------------------------------------------- 방송 없을 때 문구
+$('saveMsg').onclick = async () => {
+  const r = await fetch('/api/b/settings', { method: 'POST', headers: H({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ offAirKo: $('offKo').value, offAirEn: $('offEn').value }) });
+  $('saved').textContent = r.ok ? 'Saved ✓' : 'Could not save';
+  setTimeout(() => $('saved').textContent = '', 2000);
+};
+</script>
+</body>
+</html>

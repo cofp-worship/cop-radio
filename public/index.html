@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#F4F2F6">
+<title>church of philippi radio</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="COP Radio">
+<style>
+  @font-face { font-family:'Godo Rounded'; src:url('/fonts/godo-rounded-l.woff') format('woff'); font-display:swap; }
+  :root { --bg:#F4F2F6; --ink:#22192B; --muted:#6D6378; --line:#E3DDE9; --purple:#5A2D72; --soft:#EEE6F3; --live:#B3123A;
+          --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Sans KR",sans-serif; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#15101A; --ink:#EFE9F3; --muted:#A398AE; --line:#2E2537; --purple:#C9A7E0; --soft:#2A2033; } }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--bg); color:var(--ink); font-family:var(--sans); -webkit-font-smoothing:antialiased; }
+  main { min-height:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:34px; padding:48px 24px; padding-bottom:max(48px, env(safe-area-inset-bottom)); text-align:center; }
+
+  /* 로고: 두 줄의 왼쪽·오른쪽 끝을 맞춤 */
+  .wm { display:inline-block; font-family:'Godo Rounded', sans-serif; line-height:.82; font-size:34px; color:var(--purple); -webkit-text-stroke:1.3px var(--purple); text-align:left; }
+  .wm span { display:block; width:max-content; white-space:nowrap; }
+  .wm span:last-child { font-size:1.3em; line-height:.86; margin-top:-.02em; }
+  .kind { margin:14px 0 0; font-size:15px; font-weight:600; color:var(--muted); letter-spacing:.02em; }
+
+  /* 재생 버튼: 로고의 둥근 느낌 그대로 큰 원 */
+  .play { width:132px; height:132px; border-radius:50%; border:0; background:var(--purple); color:var(--bg); display:grid; place-items:center; cursor:pointer;
+          -webkit-tap-highlight-color:transparent; transition:transform .1s ease, opacity .2s; box-shadow:0 0 0 0 transparent; }
+  .play:active:not(:disabled) { transform:scale(.95); }
+  .play:disabled { opacity:.35; cursor:default; }
+  .play svg { width:48px; height:48px; }
+  .play.playing { box-shadow:0 0 0 10px var(--soft); }
+  .play:focus-visible { outline:3px solid var(--purple); outline-offset:6px; }
+
+  .state { display:flex; align-items:center; justify-content:center; gap:10px; font-size:17px; font-weight:700; min-height:26px; }
+  .state .dot { width:11px; height:11px; border-radius:50%; background:var(--muted); opacity:.5; }
+  .state.live { color:var(--live); }
+  .state.live .dot { background:var(--live); opacity:1; animation:beat 1.4s ease-in-out infinite; }
+  @media (prefers-color-scheme: dark) { .state.live { color:#FF6B8A; } .state.live .dot { background:#FF6B8A; } }
+  @keyframes beat { 0%,100% { transform:scale(1); } 50% { transform:scale(.55); opacity:.5; } }
+  .msg { margin:0; color:var(--muted); font-size:15px; line-height:1.6; max-width:30ch; }
+  .note { margin:0; color:var(--muted); font-size:13px; line-height:1.6; }
+  @media (prefers-reduced-motion: reduce) { .state.live .dot { animation:none; } }
+</style>
+</head>
+<body>
+<main>
+  <div>
+    <b class="wm" aria-label="church of philippi"><span>church of</span><span>philippi</span></b>
+    <p class="kind">예배 라디오 · Worship radio</p>
+  </div>
+
+  <button class="play" id="play" aria-label="듣기 / Listen" disabled>
+    <svg id="icoPlay" viewBox="0 0 48 48" aria-hidden="true"><path d="M17 11.5c0-1.6 1.7-2.5 3-1.7l17 11.2c1.2.8 1.2 2.6 0 3.4l-17 11.2c-1.3.8-3-.1-3-1.7z" fill="currentColor"/></svg>
+    <svg id="icoStop" viewBox="0 0 48 48" aria-hidden="true" style="display:none"><rect x="14" y="13" width="7" height="22" rx="3.5" fill="currentColor"/><rect x="27" y="13" width="7" height="22" rx="3.5" fill="currentColor"/></svg>
+  </button>
+
+  <div>
+    <div class="state" id="state"><span class="dot"></span><span id="stateText">연결 중… · Connecting…</span></div>
+    <p class="msg" id="msg"></p>
+  </div>
+
+  <p class="note">실제 소리보다 몇 초 늦게 들립니다.<br>The audio runs a few seconds behind.</p>
+</main>
+<audio id="audio" preload="none"></audio>
+
+<script>
+const $ = id => document.getElementById(id);
+const audio = $('audio');
+let st = { onAir: false };
+let wantPlay = false;       // 사람이 재생을 눌렀는지
+let retryTimer = null;
+
+// 로고 두 줄 끝 맞추기
+function fitWordmark() {
+  document.querySelectorAll('.wm').forEach(wm => {
+    const [top, bot] = wm.querySelectorAll('span');
+    const em = parseFloat(getComputedStyle(wm).fontSize);
+    const natural = el => { el.style.letterSpacing = '0px'; el.style.marginRight = '0px'; return el.getBoundingClientRect().width; };
+    const wTop = natural(top), wBot = natural(bot), lsTop = em * 0.06;
+    const lsBot = (wTop + lsTop * (top.textContent.length - 1) - wBot) / (bot.textContent.length - 1);
+    top.style.letterSpacing = lsTop + 'px'; top.style.marginRight = -lsTop + 'px';
+    bot.style.letterSpacing = lsBot + 'px'; bot.style.marginRight = -lsBot + 'px';
+  });
+}
+document.fonts.load("34px 'Godo Rounded'").then(fitWordmark); document.fonts.ready.then(fitWordmark);
+
+function render() {
+  const playing = wantPlay && !audio.paused;
+  $('play').disabled = !st.onAir && !wantPlay;
+  $('play').classList.toggle('playing', playing);
+  $('icoPlay').style.display = wantPlay ? 'none' : '';
+  $('icoStop').style.display = wantPlay ? '' : 'none';
+  $('play').setAttribute('aria-label', wantPlay ? '멈추기 / Pause' : '듣기 / Listen');
+  $('state').className = 'state' + (st.onAir ? ' live' : '');
+  if (st.onAir) {
+    $('stateText').textContent = wantPlay && audio.paused ? '불러오는 중… · Loading…' : '방송 중 · ON AIR';
+    $('msg').textContent = wantPlay ? '' : '▶ 버튼을 눌러 들으세요. Tap ▶ to listen.';
+  } else {
+    $('stateText').textContent = '지금은 방송 중이 아닙니다 · Off air';
+    $('msg').innerHTML = '';
+    const lines = wantPlay ? ['방송이 다시 시작되면 자동으로 이어집니다.', 'It will resume when the broadcast starts again.'] : [st.offAirKo, st.offAirEn];
+    lines.filter(Boolean).forEach((t, i) => { if (i) $('msg').append(document.createElement('br')); $('msg').append(t); });
+  }
+}
+
+function startStream() {
+  clearTimeout(retryTimer);
+  audio.src = '/live.mp3?t=' + Date.now();   // 매번 새 연결 (지연이 쌓이지 않게)
+  audio.play().catch(() => {});
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: '예배 라디오 · Worship radio', artist: 'church of philippi',
+      artwork: [{ src: '/icon-512.png', sizes: '512x512', type: 'image/png' }] });
+    navigator.mediaSession.setActionHandler('play', () => { wantPlay = true; startStream(); render(); });
+    navigator.mediaSession.setActionHandler('pause', () => stopStream());
+  }
+}
+function stopStream() {
+  wantPlay = false; clearTimeout(retryTimer);
+  audio.pause(); audio.removeAttribute('src'); audio.load();
+  render();
+}
+// 끊기면 다시 연결
+function retry() {
+  if (!wantPlay || !st.onAir) return;
+  clearTimeout(retryTimer); retryTimer = setTimeout(startStream, 1500);
+}
+audio.addEventListener('error', retry);
+audio.addEventListener('ended', retry);
+audio.addEventListener('stalled', retry);
+['playing', 'pause', 'waiting'].forEach(e => audio.addEventListener(e, render));
+// 지연이 너무 쌓이면 최신으로 건너뜀
+setInterval(() => {
+  if (!wantPlay || audio.paused || !audio.buffered.length) return;
+  const end = audio.buffered.end(audio.buffered.length - 1);
+  if (end - audio.currentTime > 6) audio.currentTime = end - 1.5;
+}, 3000);
+
+$('play').onclick = () => {
+  if (wantPlay) return stopStream();
+  wantPlay = true; startStream(); render();
+};
+
+// 방송 상태
+function connect() {
+  const es = new EventSource('/api/status');
+  es.addEventListener('status', e => {
+    const was = st.onAir; st = JSON.parse(e.data);
+    if (st.onAir && !was && wantPlay) startStream();          // 방송이 다시 시작되면 자동으로 이어 듣기
+    if (!st.onAir && wantPlay) { audio.pause(); }
+    render();
+  });
+  es.onerror = () => { $('stateText').textContent = '다시 연결 중… · Reconnecting…'; };
+}
+connect();
+render();
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+</script>
+</body>
+</html>

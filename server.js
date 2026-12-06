@@ -98,7 +98,8 @@ const server = http.createServer(async (req, res) => {
 
     // 상태 (방송 중인지, 듣는 사람 수, 안내 문구)
     if (p === '/api/status') {
-      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'Connection': 'keep-alive', 'X-Accel-Buffering': 'no' });
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'Connection': 'keep-alive', 'X-Accel-Buffering': 'no',
+        'Access-Control-Allow-Origin': '*' });  // 통역 앱(live.churchofphilippi.org)에서도 방송 상태를 볼 수 있게
       res.write(`event: status\ndata: ${JSON.stringify(status())}\n\n`);
       watchers.add(res);
       req.on('close', () => watchers.delete(res));

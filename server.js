@@ -17,9 +17,13 @@ const SETTINGS_FILE = path.join(CFG.dataDir, 'settings.json');
 const PUBLIC = path.join(__dirname, 'public');
 
 // ---------------------------------------------------------------- 설정 (방송이 없을 때 보이는 안내 문구)
+const DEFAULT_SETTINGS = { offAirKo: '주일과 주중 모든 예배 시간에 방송합니다.', offAirEn: 'We broadcast during Sunday and weekday services.' };
 function readSettings() {
-  try { return JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); }
-  catch { return { offAirKo: '주일 예배 시간에 방송합니다.', offAirEn: 'We broadcast during Sunday worship.' }; }
+  try {
+    const s = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'));
+    // 예전 기본 문구("주일 예배 시간에…")가 저장돼 있으면 새 기본 문구로 보여 줍니다.
+    return s.offAirKo === '주일 예배 시간에 방송합니다.' ? DEFAULT_SETTINGS : s;
+  } catch { return DEFAULT_SETTINGS; }
 }
 function saveSettings(s) { fs.writeFileSync(SETTINGS_FILE, JSON.stringify(s, null, 2)); }
 

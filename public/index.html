@@ -87,6 +87,14 @@ function fitWordmark() {
 }
 document.fonts.load("34px 'Godo Rounded'").then(fitWordmark); document.fonts.ready.then(fitWordmark);
 
+// 다음 예배(방송) 시간을 통역 서버 예약에서 받아 방송이 없을 때 보여 줍니다
+let nextSvc = null;
+async function loadNext() {
+  try { nextSvc = (await (await fetch('https://live.churchofphilippi.org/api/schedule/next', { cache: 'no-store' })).json()).next; } catch {}
+  render();
+}
+loadNext(); setInterval(loadNext, 5 * 60 * 1000);
+
 function render() {
   const playing = wantPlay && !audio.paused;
   $('play').disabled = !st.onAir && !wantPlay;
@@ -101,7 +109,7 @@ function render() {
   } else {
     $('stateText').textContent = '지금은 방송 중이 아닙니다 · Off air';
     $('msg').innerHTML = '';
-    const lines = wantPlay ? ['방송이 다시 시작되면 자동으로 이어집니다.', 'It will resume when the broadcast starts again.'] : [st.offAirKo, st.offAirEn];
+    const lines = wantPlay ? ['방송이 다시 시작되면 자동으로 이어집니다.', 'It will resume when the broadcast starts again.'] : [nextSvc && nextSvc.ko, nextSvc && nextSvc.en, st.offAirKo, st.offAirEn];
     lines.filter(Boolean).forEach((t, i) => { if (i) $('msg').append(document.createElement('br')); $('msg').append(t); });
   }
 }

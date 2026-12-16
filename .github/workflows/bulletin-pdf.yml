@@ -1,0 +1,45 @@
+# 주보 종이판 PDF를 30분마다 만들어 bulletin-pdf 브랜치에 올립니다.
+# (main 브랜치는 그대로라서 라디오 서버(Render)는 다시 배포되지 않습니다)
+# 주보 시스템(Apps Script)이 이 브랜치의 index.json 을 보고 PDF를 가져가 bulletin.churchofphilippi.org/pdf/ 에 올립니다.
+name: Bulletin PDF
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: bulletin-pdf
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: PDF 브랜치 가져오기
+        env:
+          REPO_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
+        run: |
+          if git ls-remote --exit-code --heads origin bulletin-pdf >/dev/null; then
+            git clone --depth 1 -b bulletin-pdf "$REPO_URL" out
+          else
+            mkdir out && cd out && git init -q -b bulletin-pdf && git remote add origin "$REPO_URL"
+          fi
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 크롬과 한글 글꼴 준비
+        run: |
+          pip install -q playwright
+          python -m playwright install --with-deps chromium
+          sudo apt-get install -y -q fonts-noto-cjk >/dev/null
+      - name: PDF 만들기
+        run: python scripts/render_bulletin_pdf.py out
+      - name: 바뀐 것만 올리기
+        working-directory: out
+        run: |
+          git add -A
+          if git diff --cached --quiet; then echo "바뀐 것 없음"; exit 0; fi
+          git -c user.name="bulletin-pdf-bot" -c user.email="actions@github.com" commit -q -m "주보 PDF 갱신 $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q origin bulletin-pdf

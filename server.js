@@ -11,6 +11,8 @@ const CFG = {
   port: Number(process.env.PORT || 8090),
   password: process.env.RADIO_PASSWORD || 'change-me',
   dataDir: process.env.DATA_DIR || path.join(__dirname, 'data'),
+  // 방송은 통역 방송실 화면에서 합니다 (예전 /broadcast 화면은 그쪽으로 보냄)
+  boothUrl: process.env.BOOTH_URL || 'https://live.churchofphilippi.org/operator',
 };
 fs.mkdirSync(CFG.dataDir, { recursive: true });
 const SETTINGS_FILE = path.join(CFG.dataDir, 'settings.json');
@@ -152,8 +154,11 @@ const server = http.createServer(async (req, res) => {
       return json(res, 404, { error: 'not found' });
     }
 
+    // ---- 예전 라디오 방송실 화면 → 통역 방송실로
+    if (p === '/broadcast' || p === '/broadcast.html') { res.writeHead(302, { Location: CFG.boothUrl, 'Cache-Control': 'no-store' }); return res.end(); }
+
     // ---- 화면 파일
-    let file = p === '/' ? '/index.html' : p === '/broadcast' ? '/broadcast.html' : p;
+    let file = p === '/' ? '/index.html' : p;
     const full = path.normalize(path.join(PUBLIC, file));
     if (!full.startsWith(PUBLIC)) { res.writeHead(403); return res.end(); }
     fs.readFile(full, (err, data) => {
@@ -172,6 +177,6 @@ server.keepAliveTimeout = 120000;
 server.requestTimeout = 0;   // 듣는 연결은 몇 시간씩 이어집니다
 server.listen(CFG.port, () => {
   console.log(`church of philippi radio: http://localhost:${CFG.port}`);
-  console.log(`  방송실 화면: http://localhost:${CFG.port}/broadcast`);
+  console.log(`  방송은 통역 방송실에서: ${CFG.boothUrl}`);
   if (CFG.password === 'change-me') console.log('  ※ RADIO_PASSWORD 환경변수를 설정하세요.');
 });

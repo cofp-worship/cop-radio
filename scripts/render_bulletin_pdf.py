@@ -49,7 +49,10 @@ with sync_playwright() as pw:
             if day(fr.evaluate("()=>DATA.info['발행일']")) != d: print(d, 'date mismatch, skip'); continue
             fr.evaluate("()=>document.fonts.ready")
             body = fr.evaluate("()=>document.getElementById('app').innerHTML")
-            h = hashlib.sha256(body.encode()).hexdigest()[:16]
+            # 내용뿐 아니라 디자인(글꼴·색 등 스타일)이 바뀌어도 PDF를 다시 만들도록 스타일도 함께 비교
+            style = fr.evaluate("()=>[...document.querySelectorAll('style,link[rel=stylesheet]')]"
+                                ".map(s=>s.tagName==='LINK'?s.href:s.textContent).join('\\n')")
+            h = hashlib.sha256((body + '\n' + style).encode()).hexdigest()[:16]
             if index.get(d, {}).get('hash') == h and os.path.exists(os.path.join(OUT, d + '.pdf')):
                 print(d, 'unchanged'); continue
             html = fr.content()
